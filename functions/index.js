@@ -1,6 +1,7 @@
 'use strict';
 
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
+const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
@@ -293,5 +294,36 @@ exports.deleteAccount = onCall(
       console.error('Account deletion failed:', error?.code || error?.message || 'unknown');
       throw new HttpsError('internal', 'Η διαγραφή δεν ολοκληρώθηκε. Δοκίμασε ξανά ή ζήτησε βοήθεια όταν ενεργοποιηθεί η υποστήριξη.');
     }
+  }
+);
+
+// Keep at most 50 result documents for each account. This is intentionally
+// separate from users/{uid}/stats/overview, which is lifetime cumulative data.
+// Firestore triggers are asynchronous and can be delivered more than once;
+// repeated cleanup is safe, and older records cannot influence the totals.
+async function trimResultsHistory(uid) {
+  const collection = db.collection('users').doc(uid).collection('results');
+  const newestFirst = collection.orderBy('at', 'desc');
+  const PAGE = 250;
+  while (true) {
+    const recent = await newestFirst.limit(50).get();
+    if (recent.size < 50) return 0;
+    const overflow = await newestFirst.startAfter(recent.docs[49]).limit(PAGE).get();
+    if (overflow.empty) return 0;
+
+    // Admin SDK deletes just the old history documents, never the stats.
+    // The aggregate document is updated only by the original result transaction.
+    const batch = db.batch();
+    for (const record of overflow.docs) batch.delete(record.ref);
+    await batch.commit();
+    if (overflow.size < PAGE) return overflow.size;
+  }
+}
+
+exports.trimResultsHistory = onDocumentCreated(
+  { document: 'users/{uid}/results/{resultId}', region: REGION, maxInstances: 3 },
+  async (event) => {
+    if (!event.data || !event.params?.uid) return;
+    await trimResultsHistory(event.params.uid);
   }
 );

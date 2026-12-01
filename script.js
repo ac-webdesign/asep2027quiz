@@ -1490,7 +1490,7 @@ const INDUCTIVE_LETTERS = ["Α", "Β", "Γ", "Δ", "Ε"];
 // Το 18 παραμένει η προεπιλογή και το μέγεθος των παλιών προσαρμοστικών τεστ.
 const INDUCTIVE_TEST_LENGTH = 18;
 const INDUCTIVE_TEST_SIZES = [7, 18, 25];
-const INDUCTIVE_TEST_MINUTES = {7: 10, 18: 25, 25: 35};
+const INDUCTIVE_TEST_MINUTES = {7: 10, 18: 24, 25: 35};
 const INDUCTIVE_TIER_COUNTS = {7: [2, 3, 2], 18: [4, 10, 4], 25: [6, 13, 6]};
 let inductiveTestLength = INDUCTIVE_TEST_LENGTH;
 function inductiveTimeMinutes(length) {
@@ -1518,6 +1518,77 @@ let inductiveStudyReviewActive = false;
 // Έλεγχος της δομής και των απαντήσεων πριν εμφανιστεί ερώτηση.
 // Στις ακολουθίες με βέλος/κουκκίδα επαληθεύεται και η λογική της λύσης.
 function validInductiveQuestion(q) {
+    // Σχέσεις πλήθους: τρεις διαδοχικές ποσότητες ανά σειρά και
+    // δεύτερος, ανεξάρτητος κανόνας αντιστοιχίας γραμμών/τετραγώνων.
+    if (q && q.type === 'relation-grid') {
+        if (!q.id || !Number.isInteger(q.level) || q.level < 1 || q.level > 10 ||
+            !q.rules || q.rules.kind !== 'count-correspondence' ||
+            !Number.isInteger(q.rules.start) || q.rules.start < 0 || q.rules.start > 2 ||
+            ![1,2].includes(q.rules.step) || ![0,1,2].includes(q.rules.shift) ||
+            !Array.isArray(q.sequence) || q.sequence.length !== 9 ||
+            q.sequence[8] !== null || !Array.isArray(q.options) ||
+            q.options.length !== 5 || !Number.isInteger(q.correct) ||
+            q.correct < 0 || q.correct > 4) return false;
+        const valid = f => f && typeof f === 'object' &&
+            Object.keys(f).length === 2 &&
+            Number.isInteger(f.marks) && f.marks >= 1 && f.marks <= 3 &&
+            Number.isInteger(f.bars) && f.bars >= 1 && f.bars <= 3;
+        if (!q.sequence.slice(0,8).every(valid) || !q.options.every(valid)) return false;
+        const expected = i => {
+            const marks = (q.rules.start + q.rules.step * Math.floor(i / 3) + i % 3) % 3 + 1;
+            return {marks, bars:(marks - 1 + q.rules.shift) % 3 + 1};
+        };
+        const same = (a,b) => a.marks === b.marks && a.bars === b.bars;
+        if (!q.sequence.slice(0,8).every((f,i)=>same(f,expected(i)))) return false;
+        if (!same(q.options[q.correct], expected(8)) ||
+            q.options.filter(f=>same(f,expected(8))).length !== 1) return false;
+        return q.options.every((f,i)=>q.options.every((g,j)=>i===j || !same(f,g)));
+    }
+    // Νέες οικογένειες ασκήσεων: αναλογίες δύο σειρών (2×3) και
+    // εναλλασσόμενες ακολουθίες (θέσεις 1–3–5 / 2–4).
+    // Οι απαντήσεις υπολογίζονται ξανά από τον κανόνα, όχι από το πεδίο correct.
+    if (q && ['analogy-grid', 'alternating-sequence'].includes(q.type)) {
+        const mods = { a:4, d:4, n:4, s:3, f:2, r:4 };
+        const analogy = q.type === 'analogy-grid';
+        const length = analogy ? 6 : 5;
+        if (!q.id || !Number.isInteger(q.level) || q.level < 1 || q.level > 10 ||
+            !Array.isArray(q.features) || q.features.length < 2 || q.features.length > 4 ||
+            new Set(q.features).size !== q.features.length ||
+            q.features.some(k => !Object.hasOwn(mods,k)) ||
+            !q.rules || !Array.isArray(q.rules.starts) || q.rules.starts.length !== 2 ||
+            !Array.isArray(q.sequence) || q.sequence.length !== length ||
+            q.sequence.at(-1) !== null || !Array.isArray(q.options) ||
+            q.options.length !== 5 || !Number.isInteger(q.correct) ||
+            q.correct < 0 || q.correct > 4) return false;
+        const keys = q.features;
+        const validFrame = f => f && typeof f === 'object' && !Array.isArray(f) &&
+            Object.keys(f).length === keys.length &&
+            keys.every(k => Number.isInteger(f[k]) && f[k] >= 0 && f[k] < mods[k]);
+        const add = (frame, steps, times) => Object.fromEntries(keys.map(k =>
+            [k, (frame[k] + times * steps[k]) % mods[k]]));
+        const equal = (a,b) => keys.every(k => a[k] === b[k]);
+        if (!q.rules.starts.every(validFrame) ||
+            !q.sequence.slice(0,-1).every(validFrame) || !q.options.every(validFrame)) return false;
+        let expectedSequence, expected;
+        if (analogy) {
+            if (q.rules.kind !== 'row-analogy' || !validFrame(q.rules.steps)) return false;
+            const [a,b] = q.rules.starts;
+            expectedSequence = [add(a,q.rules.steps,0), add(a,q.rules.steps,1),
+                add(a,q.rules.steps,2), add(b,q.rules.steps,0), add(b,q.rules.steps,1)];
+            expected = add(b,q.rules.steps,2);
+        } else {
+            if (q.rules.kind !== 'two-streams' ||
+                !validFrame(q.rules.oddSteps) || !validFrame(q.rules.evenSteps)) return false;
+            const [a,b] = q.rules.starts;
+            expectedSequence = [add(a,q.rules.oddSteps,0), add(b,q.rules.evenSteps,0),
+                add(a,q.rules.oddSteps,1), add(b,q.rules.evenSteps,1)];
+            expected = add(a,q.rules.oddSteps,2);
+        }
+        if (!q.sequence.slice(0,-1).every((f,i) => equal(f,expectedSequence[i]))) return false;
+        if (!equal(q.options[q.correct], expected)) return false;
+        if (q.options.filter(f => equal(f,expected)).length !== 1) return false;
+        return q.options.every((f,i) => q.options.every((g,j) => i===j || !equal(f,g)));
+    }
     if (q && q.type === "logic-matrix") {
         const validOps = new Set(["xor","or","and","sub","revsub","rot-xor","rot-or","rot-sub"]);
         if (!q.id || !Number.isInteger(q.level) || q.level<1 || q.level>10 ||
@@ -1623,7 +1694,7 @@ function inductiveMenu(mode) {
                     <option value="18" selected>18 ερωτήσεις (προεπιλογή)</option>
                     <option value="25">25 ερωτήσεις</option>
                 </select>
-                <label class="exam-timer-choice" for="inductive-timed"><input type="checkbox" id="inductive-timed"><span><strong>Τεστ με χρονικό όριο</strong><small id="inductive-duration-hint">25 λεπτά, αν ενεργοποιηθεί</small></span></label>
+                <label class="exam-timer-choice" for="inductive-timed"><input type="checkbox" id="inductive-timed"><span><strong>Τεστ με χρονικό όριο</strong><small id="inductive-duration-hint">24 λεπτά, αν ενεργοποιηθεί</small></span></label>
             </div>
             <p class="muted" id="inductive-exam-distribution">18 ερωτήσεις χωρίς επανάληψη: 4 από τα επίπεδα 1–3, 10 από τα επίπεδα 4–7 και 4 από τα επίπεδα 8–10. Η δυσκολία δεν αλλάζει ανάλογα με τις απαντήσεις.</p>
             <p class="muted">Μετά από κάθε απάντηση βλέπεις αν ήταν σωστή, μαζί με την επεξήγηση. Η συνολική βαθμολογία και η ανασκόπηση εμφανίζονται στο τέλος.</p>
@@ -1773,7 +1844,7 @@ function inductiveExamReviewHtml() {
             const statusClass = !answered ? 'is-unanswered' : isCorrect ? 'is-correct' : 'is-incorrect';
             const renderFrame = f => inductiveSvgFrame(f && q.type === 'logic-matrix' ? {...f, draw:q.draw} : f);
             const shapeClass = q.type === 'count-matrix' ? 'inductive-matrix-four' :
-                q.type === 'logic-matrix' || q.type === 'matrix' ? 'inductive-matrix' : '';
+                q.type === 'logic-matrix' || q.type === 'matrix' || q.type === 'analogy-grid' || q.type === 'relation-grid' ? 'inductive-matrix' : '';
             return `<details class="inductive-review-card">
                 <summary><span class="inductive-review-index">${index + 1}.</span>
                     <span>Άσκηση ${escapeHtml(q.id)} <small>Επίπεδο ${q.level}/10</small></span>
@@ -1889,6 +1960,13 @@ function inductiveSvgFrame(frame) {
     const outline = `<rect x="2" y="2" width="136" height="136" rx="3" fill="white" stroke="#24344a" stroke-width="2.5"/>`;
     if (frame === null) return `<svg viewBox="0 0 140 140" role="img" aria-label="Σχήμα που λείπει">${outline}<text x="70" y="98" text-anchor="middle" font-size="78" fill="#24344a">?</text></svg>`;
     let parts = '';
+    if ('marks' in frame && 'bars' in frame) {
+        const bars = [40,55,70].slice(0,frame.bars).map((cy,i)=>
+            `<path d="M32 ${cy} H108" stroke="#24344a" stroke-width="7" stroke-linecap="round"/>`).join('');
+        const marks = Array.from({length:frame.marks}, (_,i) =>
+            `<rect x="${39 + i*25}" y="92" width="17" height="17" rx="1.5" fill="#23889d"/>`).join('');
+        return `<svg viewBox="0 0 140 140" role="img" aria-label="${frame.bars} γραμμές και ${frame.marks} γεμάτα τετράγωνα">${outline}${bars}${marks}</svg>`;
+    }
     if ('a' in frame) {
         parts += ('s' in frame || 'f' in frame) ? `<g transform="rotate(${frame.a*90} 105 70)" stroke="#24344a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M105 83 V57 M97 65 L105 55 L113 65"/></g>` : `<g transform="rotate(${frame.a*90} 70 70)" stroke="#24344a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M70 100 V46 M54 62 L70 44 L86 62"/></g>`;
     }
@@ -1967,7 +2045,7 @@ function showInductive() {
         <p class="muted">Ερώτηση ${inductiveTotal + 1}${inductiveMode === "test" ? ` / ${inductiveTestLength}` : ""} · ${escapeHtml(q.id)}</p>
         ${inductiveActiveTest ? examTimerHtml() : ''}
         <h2>Ποιο σχήμα λείπει;</h2>
-        <div class="inductive-sequence ${q.type === "matrix" ? "inductive-matrix" : q.type === "count-matrix" ? "inductive-matrix-four" : q.type === "logic-matrix" ? "inductive-matrix" : ""}">${q.sequence.map(renderFrame).map(s => `<div class="inductive-frame">${s}</div>`).join("")}</div>
+        <div class="inductive-sequence ${q.type === "matrix" ? "inductive-matrix" : q.type === "count-matrix" ? "inductive-matrix-four" : q.type === "logic-matrix" || q.type === "analogy-grid" || q.type === "relation-grid" ? "inductive-matrix" : ""}">${q.sequence.map(renderFrame).map(s => `<div class="inductive-frame">${s}</div>`).join("")}</div>
         ${q.type === 'count-matrix' && q.rules?.mode ? '<p class="inductive-zero-note">Ένα άδειο πλαίσιο αντιστοιχεί σε 0 κύκλους.</p>' : ''}
         <div class="inductive-answer-tools"><h3>Απαντήσεις</h3>
             <button type="button" class="secondary inductive-view-toggle" id="inductive-view-toggle"

@@ -598,3 +598,7 @@ select { display:block; appearance:auto; width:100%; min-height:49px; padding:11
     font-size: .78rem;
   }
 }
+
+/* Release 1.0 - single free access panel; retains existing responsive theme. */
+.plans-grid.public-release { width: min(100%, 560px); grid-template-columns: minmax(0, 1fr); margin-left: auto; margin-right: auto; }
+.plans-grid.public-release .plan-card { width: 100%; }

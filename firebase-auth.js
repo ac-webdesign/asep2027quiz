@@ -58,6 +58,9 @@ let offStudyKnowledge = null;
 let offStudyInductive = null;
 let tokenVersion = 0;
 const limitFreeTests = 5;
+// Free public v1: beta users can take unlimited tests; legacy quota is preserved.
+// Keep in sync with script.js PUBLIC_FREE_V1 and firestore.rules publicFreeV1().
+const PUBLIC_FREE_V1 = true;
 
 async function ensureProfile(user) {
   const ref = doc(db, 'users', user.uid);
@@ -104,6 +107,7 @@ window.StoxosFirebase = {
     return result.data;
   },
   createStripeCheckout: async plan => {
+    if (PUBLIC_FREE_V1) throw Error('Οι αγορές δεν διατίθενται στη δωρεάν έκδοση 1.0.');
     if (!auth.currentUser) throw Error('Απαιτείται σύνδεση Google.');
     const result = await httpsCallable(functions, 'createStripeCheckout')({plan});
     return result.data?.url;
@@ -152,7 +156,7 @@ window.StoxosFirebase = {
       // Η επαναφορά γίνεται μόνο μέσω getAttempt() από το κουμπί "Συνέχεια τεστ".
       if (existing.exists() && !replaceExisting) return {allowed:true,existing:true,attempt:existing.data()};
       const premium=entitlement.exists() && entitlement.data().premium===true;
-      if (!premium && profile.data().started>=limitFreeTests) return {allowed:false};
+      if (!PUBLIC_FREE_V1 && !premium && profile.data().started>=limitFreeTests) return {allowed:false};
       // Atomically replace the unfinished attempt; no extra completion charge.
       tx.set(activeRef,{...attempt,startedAt:serverTimestamp(),updatedAt:serverTimestamp()});
       return {allowed:true,existing:false,attempt};
@@ -183,7 +187,7 @@ window.StoxosFirebase = {
       const premium = entitlement.exists() && entitlement.data().premium === true;
       const completed = profile.data().started;
       if (!Number.isInteger(completed) || completed < 0) throw Error('Μη έγκυρος μετρητής.');
-      return {allowed: premium || completed < limitFreeTests, premium, completed};
+      return {allowed: PUBLIC_FREE_V1 || premium || completed < limitFreeTests, premium, completed};
     });
   },
   // Ατομική συναλλαγή: αποτέλεσμα + μετρητής ολοκλήρωσης μαζί.
@@ -230,8 +234,8 @@ window.StoxosFirebase = {
       const premium = entitlement.exists() && entitlement.data().premium === true;
       const completed = profile.data().started;
       if (!Number.isInteger(completed) || completed < 0) throw Error('Μη έγκυρος μετρητής.');
-      if (!premium && completed >= limitFreeTests) throw Error('Δεν απομένουν δωρεάν ολοκληρώσεις.');
-      const resultId = premium ? `premium-${submissionId}` : `completed-${completed + 1}`;
+      if (!PUBLIC_FREE_V1 && !premium && completed >= limitFreeTests) throw Error('Δεν απομένουν δωρεάν ολοκληρώσεις.');
+      const resultId = (PUBLIC_FREE_V1 || premium) ? `premium-${submissionId}` : `completed-${completed + 1}`;
       const resultRef = doc(db, 'users', user.uid, 'results', resultId);
       const existing = await tx.get(resultRef);
       if (existing.exists()) throw Error('Το αποτέλεσμα καταχωρίστηκε ήδη.');
@@ -256,9 +260,9 @@ window.StoxosFirebase = {
       };
       tx.set(resultRef, {type, correct, total, categoryCorrect, categoryTotal, timed, elapsedSeconds, at: serverTimestamp()});
       tx.set(analyticsRef, nextAnalytics);
-      if (!premium) tx.update(profileRef, {started: completed + 1});
+      if (!PUBLIC_FREE_V1 && !premium) tx.update(profileRef, {started: completed + 1});
       tx.delete(activeRef);
-      return {premium, completed: premium ? completed : completed + 1};
+      return {premium, completed: (PUBLIC_FREE_V1 || premium) ? completed : completed + 1};
     });
   }
 

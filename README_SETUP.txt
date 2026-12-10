@@ -1,104 +1,72 @@
-ΣΤΟΧΟΣ — ΕΓΚΑΤΑΣΤΑΣΗ / ΔΟΚΙΜΕΣ (15/11/2026)
+ΣΤΟΧΟΣ 1.0 — ΔΩΡΕΑΝ ΔΗΜΟΣΙΑ WEB ΕΚΔΟΣΗ (10/12/2026)
 
-1. ΚΡΑΤΗΣΕ ΑΝΤΙΓΡΑΦΟ ΑΣΦΑΛΕΙΑΣ
-   Φύλαξε το προηγούμενο ZIP και, πριν από αλλαγές δεδομένων,
-   εξήγαγε αντίγραφο Firestore με τον κατάλληλο τρόπο για το project.
+ΠΡΟΣΟΧΗ: Το πακέτο διανομής περιλαμβάνει αλλαγές σε frontend, Firestore Rules
+και Firebase Function. Δεν αρκεί μόνο το Netlify deploy.
 
-2. ΤΟΠΙΚΗ ΔΟΚΙΜΗ FRONTEND
-   Άνοιξε τον κύριο φάκελο σε VS Code > Live Server (localhost).
-   Στο Firebase Authentication > Settings > Authorized domains πρέπει
-   να επιτρέπεται το τοπικό domain που χρησιμοποιείς.
-   Τα index.html, script.js, firebase-auth.js, style.css πρέπει να
-   παραμείνουν στον κύριο φάκελο, με τις υπάρχουσες τράπεζες ερωτήσεων.
+1. ΑΝΤΙΓΡΑΦΟ ΑΣΦΑΛΕΙΑΣ
+   Φύλαξε το προηγούμενο checkpoint και αντίγραφο των τωρινών αρχείων.
+   Μην ανεβάζεις .env, μυστικά Stripe, service account keys, node_modules ή .git.
 
-3. FIREBASE FUNCTIONS
-   Προϋποθέσεις: Node.js 22, Firebase CLI, Firebase project stoxos-asep
-   στο πρόγραμμα Blaze. Οι Functions βρίσκονται στην europe-west1.
-   Από τον κύριο φάκελο:
-     firebase login
-     firebase use stoxos-asep
-     cd functions
-     npm ci
-     npm run check
-     cd ..
-     firebase deploy --only functions
-   Η μεταφορά του code στο cloud είναι απαραίτητη μόνο αν άλλαξε ο
-   φάκελος functions. Οι κωδικοί Stripe ανήκουν σε Firebase Secrets:
-     STRIPE_SECRET_KEY
-     STRIPE_WEBHOOK_SECRET
-   Δεν αποθηκεύονται σε JS, HTML, README ή στο Git.
-   Μη μεταβαίνεις σε Live Stripe keys πριν τον έλεγχο παραγωγής.
+2. ΔΩΡΕΑΝ ΛΕΙΤΟΥΡΓΙΑ 1.0
+   Όλοι οι συνδεδεμένοι χρήστες έχουν απεριόριστα τεστ και εκμάθηση δωρεάν.
+   ΔΕΝ γίνονται νέες αγορές ούτε στο browser ούτε από createStripeCheckout.
+   Στο backend παραμένει το Stripe Sandbox για την εξυπηρέτηση παλαιών
+   δοκιμαστικών συνδρομών και την ασφαλή διαγραφή λογαριασμών.
+   Οι ρυθμίσεις τιμών Premium παραμένουν για ΜΕΛΛΟΝΤΙΚΗ έκδοση.
+   Ο legacy μετρητής started ΔΕΝ αυξάνεται στη δωρεάν έκδοση,
+   ενώ τα αποτελέσματα και τα συνολικά στατιστικά συνεχίζουν να αποθηκεύονται.
+   Αν αργότερα ενεργοποιηθούν πληρωμές, οι public-free σημαίες πρέπει να
+   αλλάξουν μαζί σε script.js, firebase-auth.js, firestore.rules και
+   functions/index.js. Μην αλλάξεις μόνο την εμφάνιση.
 
-4. FIRESTORE RULES
-   Οι κανόνες είναι στο firestore.rules. Αν τροποποιηθούν,
-   έλεγξέ τους και δημοσίευσέ τους με:
-     firebase deploy --only firestore:rules
-   Οι κανόνες δεν παρακάμπτονται από την οθόνη του browser.
+3. ΚΡΙΣΙΜΗ ΣΕΙΡΑ ΔΗΜΟΣΙΕΥΣΗΣ
+   Βεβαιώσου ότι έχεις επιλέξει το project stoxos-asep.
+   α) Αντικατέστησε τα αρχεία που παρέχονται στην παράδοση.
+   β) Από τον κύριο φάκελο του project:
+        firebase deploy --only firestore:rules
+        firebase deploy --only functions:billing:createStripeCheckout
+      (Αν η CLI δεν αναγνωρίζει codebase: firebase deploy --only functions)
+   γ) Μόνο όταν τα δύο βήματα ολοκληρωθούν, κάνε Git commit/push για
+      αυτόματη δημοσίευση του frontend στο Netlify.
+   δ) Επιβεβαίωσε το deployment στο https://asep2027quiz.netlify.app/
 
-5. ΔΗΜΟΣΙΕΥΣΗ FRONTEND
-   Για τον συνδεδεμένο ιστότοπο Netlify: commit + push στο GitHub.
-   Για αρχική τοπική δοκιμή frontend δεν απαιτείται commit/push.
-   Το firebase deploy και το GitHub/Netlify deploy είναι ανεξάρτητα.
+   Εάν δημοσιευτεί πρώτα το frontend, οι νέες δωρεάν ολοκληρώσεις μετά το
+   5ο τεστ ενδέχεται να απορριφθούν από τους ΠΑΛΙΟΥΣ Firestore Rules.
 
-6. ΒΑΣΙΚΟ CHECKLIST
-   - Δοκίμασε Google login / logout με διαφορετικούς λογαριασμούς.
-   - Δοκίμασε εκμάθηση με «Όλες οι κατηγορίες», έξοδο και «Συνέχεια».
-   - Ολοκλήρωσε τεστ και έλεγξε ότι δεν δημιουργούνται διπλά events.
-   - Δοκίμασε δωρεάν όριο 5 ολοκληρωμένων τεστ.
-   - Σε Premium: βεβαιώσου ότι το «Το πακέτο μου» εμφανίζει σωστό
-     πακέτο, ημερομηνία λήξης/ανανέωσης και Stripe Portal.
-   - Με ακύρωση στο Stripe Sandbox, η συνδρομή να δείχνει μη
-     αυτόματη ανανέωση και να λήγει στη σωστή ημερομηνία.
-   - Έλεγξε την εμφάνιση σε desktop και κινητό.
+4. APP CHECK
+   Η εφαρμογή αρχικοποιεί reCAPTCHA Enterprise στον δημόσιο host.
+   ΜΗΝ ενεργοποιήσεις ακόμα Enforce σε Firestore ή Functions χωρίς νέο έλεγχο
+   των πρόσφατων μετρήσεων Verified. Η χρήση localhost γίνεται μόνο για
+   ανάπτυξη χωρίς App Check. Για production QA κάνε τεστ στον Netlify host.
 
-ΠΡΟΣΟΧΗ
-- Firebase Functions μπορεί να δημιουργήσουν χρεώσεις στο Blaze.
-- Ερωτήσεις και βαθμολογίες προέρχονται από client-side κώδικα.
-- Τα test Stripe Price IDs αντιστοιχούν μόνο στο Sandbox account.
-- Δεν έχουν προστεθεί πραγματικές χρεώσεις ή ολοκληρωθεί τα
-  σενάρια refunds/disputes/failed renewals για Live Mode.
+5. ΔΟΚΙΜΕΣ ΜΕΤΑ ΤΟ DEPLOY
+   - Google login/logout και επίσκεψη ως επισκέπτης.
+   - Δωρεάν πρόσβαση: σε χρήστη με 5 παλιές ολοκληρώσεις να ξεκινά
+     και να αποθηκεύει νέο τεστ, χωρίς αλλαγή του started counter.
+   - Δοκιμή ενός τεστ γνώσεων και ενός επαγωγικού (7,18,25).
+   - Σε 18 επαγωγικές: 24 λεπτά όταν επιλεγεί χρονόμετρο.
+   - Ιστορικό 10 ανά σελίδα, έως 50 πρόσφατα αποτελέσματα.
+   - Συγκεντρωτική πρόοδος παραμένει όταν αφαιρεθεί παλιό αποτέλεσμα.
+   - Σελίδα πακέτου: 0€, χωρίς κουμπιά αγοράς.
+   - Τα callable Checkout να απορρίπτουν νέες αγορές (failed-precondition).
+   - Απλή πρόσβαση και εμφάνιση privacy/terms/support/delete-account.
+   - Διαγραφή ΔΟΚΙΜΑΣΤΙΚΟΥ λογαριασμού μόνο, και έλεγχος backend.
+   - App Check > APIs: επαλήθευση πρόσφατων αιτημάτων (χωρίς Enforce).
 
-7. ΦΑΣΗ 1 — ΝΕΑ ΡΥΘΜΙΣΗ ΔΙΑΓΡΑΦΗΣ ΛΟΓΑΡΙΑΣΜΟΥ
-   Αρχεία που αντικαθιστάς: index.html, script.js, firebase-auth.js,
-   style.css, functions/index.js, firestore.rules, firebase.json,
-   README.txt και README_SETUP.txt.
-   ΝΕΑ αρχεία στον κύριο φάκελο: privacy.html, terms.html,
-   support.html, delete-account.html, delete-account-page.js.
+6. ΕΠΙΚΟΙΝΩΝΙΑ ΚΑΙ ΝΟΜΙΚΑ
+   Υπεύθυνος: Χορέβας Αλέξανδρος, Κατερίνη, Ελλάδα.
+   Υποστήριξη: ac.masterdesign@gmail.com
+   Η δωρεάν v1.0 δεν προσφέρει πραγματικές χρεώσεις.
+   Πριν ενεργοποιηθούν πληρωμές ή Google Play χρειάζονται οι αντίστοιχες
+   εμπορικές/φορολογικές διαδικασίες, έλεγχος νομικών κειμένων και νέα
+   end-to-end δοκιμή παραγωγής.
 
-   Πριν από δοκιμή της ΔΙΑΓΡΑΦΗΣ:
-     α) Πάρε αντίγραφο ασφαλείας του project και βεβαιώσου ότι
-        είσαι συνδεδεμένος στο σωστό Firebase project stoxos-asep.
-     β) Μετά την αντικατάσταση, από τον ΡΙΖΙΚΟ φάκελο ASEP εκτέλεσε:
-          firebase deploy --only functions,firestore:rules
-        (Το firebase.json περιλαμβάνει πια και το firestore.rules.)
-     γ) Για Netlify απαιτείται ξεχωριστό commit + push. Οι δημόσιες
-        σελίδες δεν εμφανίζονται στον online ιστότοπο χωρίς αυτό.
-     δ) Άνοιξε https://asep2027quiz.netlify.app/delete-account.html
-        μόνο αφού δημοσιευτούν τα αρχεία και δοκίμασε με ΝΕΟ Google
-        account χωρίς σημαντικά δεδομένα και χωρίς κανονική πληρωμή.
-     ε) Έλεγξε Firebase Authentication > Users ότι ο account έφυγε,
-        Firestore users/{uid} και υποσυλλογές ότι διαγράφηκαν,
-        entitlements/subscriptions/billingCustomers/{uid} ότι λείπουν.
-        Για Stripe Sandbox έλεγξε ότι ο customer είναι deleted και
-        η συνδρομή cancelled.
+7. BACKEND
+   Οι Functions βρίσκονται στον φάκελο functions και στην europe-west1.
+   Προϋποθέσεις: Firebase CLI, Node.js 22, Firebase project Blaze.
+   Το functions/index.js είναι το αρχείο εισόδου (βλ. functions/package.json).
+   Τα STRIPE_SECRET_KEY και STRIPE_WEBHOOK_SECRET παραμένουν μόνο σε
+   Firebase Secrets, όχι στον κώδικα.
+   Η trimResultsHistory έχει ήδη δημοσιευθεί και δεν αλλάζει εδώ.
+   Firestore TTL accountDeletionLocks.expiresAt έχει επιβεβαιωθεί στο Firebase.
 
-8. FIRESTORE TTL (υποχρεωτικό πριν από παραγωγή)
-   Στην Firebase Console -> Firestore -> Time-to-live:
-   Πρόσθεσε πολιτική TTL για collection group "accountDeletionLocks",
-   timestamp field "expiresAt". Η λειτουργία κρατά περιορισμένο
-   δείκτη UID έως 7 ημέρες για να μην επανενεργοποιείται το account
-   από καθυστερημένα events / παλιά JWT. Χωρίς αυτή τη ρύθμιση ο
-   δείκτης ΔΕΝ θα διαγράφεται αυτόματα.
-   Δεν απαιτείται νέο Firebase Functions secret.
-
-9. ΠΡΟΣΟΧΗ ΠΡΙΝ ΑΠΟ GOOGLE PLAY / LIVE PAYMENTS
-   - Ο υπεύθυνος επεξεργασίας ΔΕΝ έχει οριστεί.
-   - Το email υποστήριξης ΔΕΝ έχει οριστεί.
-   - Τα privacy.html/terms.html είναι σημασμένα ως ΠΡΟΣΧΕΔΙΑ και
-     έχουν noindex. Δεν αποτελούν τελικές νομικές δηλώσεις.
-   - Η δημόσια διαγραφή απαιτεί Google account. Χρειάζεται επιπλέον
-     τρόπος επικοινωνίας για όποιον έχασε πρόσβαση σε αυτόν.
-   - Η λειτουργία διαγραφής Google Play subscriptions δεν υπάρχει
-     ακόμη. Χρειάζεται εφαρμογή Play Billing και server validation.
-   - Οι δοκιμές backend έγιναν με προσομοιώσεις, όχι με πραγματική
-     διαγραφή στο live Firebase. Κάνε τα βήματα του 7 πριν δημοσίευση.

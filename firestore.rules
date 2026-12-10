@@ -6,6 +6,9 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && !exists(/databases/$(database)/documents/accountDeletionLocks/$(uid));
     }
+    // Release 1.0 ONLY: unlimited public access. Toggle together with the
+    // two client flags when paid subscriptions eventually launch.
+    function publicFreeV1() { return true; }
     function premium(uid) {
       return exists(/databases/$(database)/documents/entitlements/$(uid))
         && get(/databases/$(database)/documents/entitlements/$(uid)).data.premium == true;
@@ -152,7 +155,7 @@ service cloud.firestore {
         allow list: if false;
         allow create: if attemptDoc == 'current' && signed(uid) && attemptValid()
           && (!('startedAt' in request.resource.data) || request.resource.data.startedAt == request.time)
-          && (premium(uid) || (get(profilePath(uid)).data.started is int && get(profilePath(uid)).data.started < 5));
+          && (publicFreeV1() || premium(uid) || (get(profilePath(uid)).data.started is int && get(profilePath(uid)).data.started < 5));
         // Συνέχιση ίδιας προσπάθειας ή αντικατάσταση από "Νέο τεστ".
         // Αλλαγή ID επιτρέπεται μόνο με διαθέσιμη δωρεάν πρόσβαση ή Premium.
         allow update: if attemptDoc == 'current' && signed(uid) && attemptValid()
@@ -162,7 +165,7 @@ service cloud.firestore {
                 && (!('timed' in resource.data) || request.resource.data.timed == resource.data.timed))
               || (request.resource.data.id != resource.data.id
                 && (!('startedAt' in request.resource.data) || request.resource.data.startedAt == request.time)
-                && (premium(uid) || (get(profilePath(uid)).data.started is int
+                && (publicFreeV1() || premium(uid) || (get(profilePath(uid)).data.started is int
                   && get(profilePath(uid)).data.started < 5))));
         allow delete: if attemptDoc == 'current' && signed(uid);
       }
@@ -190,7 +193,7 @@ service cloud.firestore {
           && get(activePath(uid)).data.type == request.resource.data.type
           && !existsAfter(activePath(uid))
           && (
-            (premium(uid) && resultId == 'premium-' + get(activePath(uid)).data.id)
+            ((publicFreeV1() || premium(uid)) && resultId == 'premium-' + get(activePath(uid)).data.id)
             ||
             (((get(profilePath(uid)).data.started == 0 && resultId == 'completed-1')
                 || (get(profilePath(uid)).data.started == 1 && resultId == 'completed-2')

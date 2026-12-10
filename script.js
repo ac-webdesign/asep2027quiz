@@ -157,6 +157,10 @@ async function discardStudy(kind) {
 // Η ελάχιστη πρόσβαση (5 τεστ) τηρείται στο Firestore και ελέγχεται από κανόνες.
 // Το Premium παρέχεται μόνο από έγκυρο entitlement του Firebase/Stripe backend.
 const FREE_TEST_LIMIT = 5;
+// Release 1.0: all tests are free until the announced subscription release.
+// This flag MUST match PUBLIC_FREE_V1 in firebase-auth.js and
+// publicFreeV1() in firestore.rules. Future billing requires a coordinated release.
+const PUBLIC_FREE_V1 = true;
 let authReady = false;
 let currentUser = null;
 let guestBrowsing = false;
@@ -514,7 +518,7 @@ function accountStrip() {
         <button class="secondary" onclick="logoutStoxos()">Αποσύνδεση</button></div>`;
 }
 function premiumDemoEnabled() { return isPremium; }
-function premiumStatusLabel() { return isPremium ? '<p class="premium-active">Premium πρόσβαση ενεργή · Απεριόριστα τεστ</p>' : ''; }
+function premiumStatusLabel() { return PUBLIC_FREE_V1 ? '<p class="premium-active">Έκδοση 1.0 · Δωρεάν απεριόριστη εξάσκηση</p>' : isPremium ? '<p class="premium-active">Premium πρόσβαση ενεργή · Απεριόριστα τεστ</p>' : ''; }
 function accessData() { return {started: startedTests, history: cloudHistory}; }
 function freeTestsRemaining() { return Math.max(0, FREE_TEST_LIMIT - startedTests); }
 
@@ -528,7 +532,7 @@ async function allowTestStart() {
         isPremium = result.premium;
         startedTests = result.completed;
         if (!result.allowed) {
-            showPricing('Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');
+            showPricing(PUBLIC_FREE_V1 ? 'Δεν ήταν δυνατή η έναρξη του τεστ. Δοκίμασε ξανά.' : 'Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');
             return false;
         }
         return true;
@@ -574,6 +578,28 @@ async function saveTestResult(type, correct, total, breakdown = null) {
 function showPricing(message = '') {
     message = message || window.stoxosCheckoutNotice || '';
     window.stoxosCheckoutNotice = '';
+    if (PUBLIC_FREE_V1) {
+        app.innerHTML = `
+            <div class="plans-heading">
+                <p class="home-kicker">ΣΤΟΧΟΣ • ΔΩΡΕΑΝ ΕΚΔΟΣΗ 1.0</p>
+                <h1>Όλη η εξάσκηση, χωρίς χρέωση</h1>
+                <p class="muted">Η πρώτη δημόσια έκδοση παρέχει απεριόριστα τεστ γνώσεων και επαγωγικού συλλογισμού, μαζί με εκμάθηση και στατιστικά. Δεν διατίθενται αγορές ή πραγματικές συνδρομές.</p>
+                ${message ? `<p class="plans-message" role="status">${escapeHtml(message)}</p>` : ''}
+            </div>
+            <div class="plans-grid public-release">
+                <section class="plan-card" aria-label="Δωρεάν πρόσβαση 1.0">
+                    <p class="plan-name">Δωρεάν έκδοση 1.0</p><p class="plan-price">0€</p>
+                    <p class="plan-period">Χωρίς κάρτα · Χωρίς συνδρομή</p>
+                    <ul><li>Απεριόριστα τεστ γνώσεων και σχημάτων</li><li>Εκμάθηση με επεξηγήσεις</li><li>Ιστορικό και συγκεντρωτική πρόοδος</li></ul>
+                    <button class="secondary plan-action" onclick="${authIdentity() ? 'home()' : 'showAuthLanding()'}">${authIdentity() ? 'Συνέχεια στην εξάσκηση' : 'Σύνδεση με Google'}</button>
+                </section>
+            </div>
+            ${authIdentity() ? `<div id="subscription-details" aria-live="polite"></div>` : ''}
+            <div class="preview-tools"><button class="secondary" onclick="home()">← Αρχική</button></div>
+        `;
+        if (authIdentity()) loadSubscriptionDetails();
+        return;
+    }
     const remaining = freeTestsRemaining();
     app.innerHTML = `
         <div class="plans-heading">
@@ -636,6 +662,7 @@ async function loadSubscriptionDetails() {
     try {
         const info = await window.StoxosFirebase.getSubscriptionStatus();
         if (request !== subscriptionDetailsRequest || authIdentity()?.uid !== uid || !target.isConnected) return;
+        if (PUBLIC_FREE_V1 && info.provider !== 'stripe') { target.innerHTML = ''; return; }
         updatePremiumPurchaseActions(info);
         const plan = info.plan === 'monthly' ? 'Premium μηνιαίο' : info.plan === 'yearly' ? 'Premium ετήσιο' : info.premium ? 'Premium' : 'Δωρεάν';
         const end = subscriptionDate(info.currentPeriodEnd);
@@ -661,6 +688,7 @@ async function loadSubscriptionDetails() {
 // Stripe Checkout μέσω πιστοποιημένης Firebase callable function.
 let checkoutPending = false;
 async function choosePlan(plan) {
+    if (PUBLIC_FREE_V1) { showPricing('Οι αγορές είναι απενεργοποιημένες στη δωρεάν έκδοση 1.0.'); return; }
     if (!['monthly', 'yearly'].includes(plan)) return;
     if (!requireAccount('Συνδέσου με Google για να κάνεις δοκιμαστική αγορά.')) return;
     if (isPremium) {
@@ -885,9 +913,9 @@ function home() {
             ${premiumStatusLabel()}
             ${authIdentity() ? `<section class="access-strip" aria-label="Πρόσβαση σε τεστ">
                 <div>
-                    <span class="access-label">${premiumDemoEnabled() ? 'PREMIUM' : 'ΔΩΡΕΑΝ ΠΑΚΕΤΟ'}</span>
-                    <p><strong>${premiumDemoEnabled() ? 'Απεριόριστα τεστ' : `${freeTestsRemaining()} από ${FREE_TEST_LIMIT} δωρεάν τεστ απομένουν`}</strong></p>
-                    <p class="muted">${premiumDemoEnabled() ? 'Ειδική πρόσβαση Premium στον λογαριασμό σου.' : 'Το όριο είναι κοινό για τεστ γνώσεων και σχημάτων. Μετρά κάθε επιτυχημένη ολοκλήρωση.'}</p>
+                    <span class="access-label">${PUBLIC_FREE_V1 ? 'ΔΩΡΕΑΝ 1.0' : premiumDemoEnabled() ? 'PREMIUM' : 'ΔΩΡΕΑΝ ΠΑΚΕΤΟ'}</span>
+                    <p><strong>${PUBLIC_FREE_V1 ? 'Απεριόριστα δωρεάν τεστ' : premiumDemoEnabled() ? 'Απεριόριστα τεστ' : `${freeTestsRemaining()} από ${FREE_TEST_LIMIT} δωρεάν τεστ απομένουν`}</strong></p>
+                    <p class="muted">${PUBLIC_FREE_V1 ? 'Η δημόσια έκδοση 1.0 παρέχεται χωρίς χρέωση και χωρίς περιορισμό ολοκληρώσεων.' : premiumDemoEnabled() ? 'Ειδική πρόσβαση Premium στον λογαριασμό σου.' : 'Το όριο είναι κοινό για τεστ γνώσεων και σχημάτων. Μετρά κάθε επιτυχημένη ολοκλήρωση.'}</p>
                 </div>
                 <div class="access-actions">
                     <button class="secondary" onclick="openInsights()">Η πρόοδός μου</button>
@@ -977,7 +1005,7 @@ function showAccount() {
             <span class="account-avatar" aria-hidden="true">${escapeHtml((user.displayName || user.email || 'G').trim().charAt(0).toUpperCase())}</span>
             <div class="account-profile-copy"><strong>${escapeHtml(user.displayName || 'Χρήστης Google')}</strong><small>${escapeHtml(user.email || '')}</small></div>
         </div>
-        <div class="account-overview-heading"><h2>Σύνοψη εξάσκησης</h2><span class="account-access-pill ${premiumDemoEnabled() ? 'is-premium' : ''}">${premiumDemoEnabled() ? 'Premium' : 'Δωρεάν'}</span></div>
+        <div class="account-overview-heading"><h2>Σύνοψη εξάσκησης</h2><span class="account-access-pill ${premiumDemoEnabled() ? 'is-premium' : ''}">${PUBLIC_FREE_V1 ? 'Δωρεάν 1.0' : premiumDemoEnabled() ? 'Premium' : 'Δωρεάν'}</span></div>
         <div class="account-stats">
             <div><strong>${cloudHistoryLoaded ? insightNumber(results.length) : '—'}</strong><span>Πρόσφατα τεστ</span></div>
             <div><strong>${allAverage !== null ? allAverage + '%' : (recentAverage === null ? '—' : recentAverage + '%')}</strong><span>${allAverage !== null ? 'Επίδοση νέων τεστ' : 'Μέση επίδοση πρόσφατων'}</span></div>
@@ -986,7 +1014,7 @@ function showAccount() {
         <p class="account-stats-footnote">Εμφανίζονται έως 50 πρόσφατα τεστ. Τα αναλυτικά στατιστικά καταγράφονται από την ενεργοποίηση της νέας λειτουργίας.</p>
         <div class="account-links">
             <button class="activity-menu-item" onclick="openInsights()"><span class="activity-menu-copy"><strong>Η πρόοδός μου</strong><small>Στατιστικά 11 κατηγοριών και ιστορικό τεστ</small></span><span class="activity-menu-arrow">›</span></button>
-            <button class="activity-menu-item" onclick="showPricing()"><span class="activity-menu-copy"><strong>Το πακέτο μου</strong><small>${premiumDemoEnabled() ? 'Premium • Απεριόριστα τεστ' : `Δωρεάν • ${freeTestsRemaining()} τεστ απομένουν`}</small></span><span class="activity-menu-arrow">›</span></button>
+            <button class="activity-menu-item" onclick="showPricing()"><span class="activity-menu-copy"><strong>Το πακέτο μου</strong><small>${PUBLIC_FREE_V1 ? 'Δωρεάν • Απεριόριστα τεστ' : premiumDemoEnabled() ? 'Premium • Απεριόριστα τεστ' : `Δωρεάν • ${freeTestsRemaining()} τεστ απομένουν`}</small></span><span class="activity-menu-arrow">›</span></button>
         </div>
         <button class="secondary account-logout" onclick="logoutStoxos()">Αποσύνδεση</button>
     </section>`;
@@ -1098,7 +1126,7 @@ function selectMode(mode) {
                     <label class="exam-timer-choice" for="knowledge-timed"><input type="checkbox" id="knowledge-timed" onchange="selectedKnowledgeTimed=this.checked"><span><strong>Τεστ με χρονικό όριο</strong><small id="knowledge-duration-hint">25 λεπτά, αν ενεργοποιηθεί</small></span></label>
                 </div>
                 <p class="muted">Τυχαίες ερωτήσεις χωρίς επανάληψη.</p>
-                <p class="muted">${premiumDemoEnabled() ? 'Premium: απεριόριστα τεστ.' : `Διαθέσιμες δωρεάν προσπάθειες: ${freeTestsRemaining()}. Κάθε ολοκληρωμένο τεστ μετρά μία φορά.`}</p>
+                <p class="muted">${PUBLIC_FREE_V1 ? 'Δωρεάν 1.0: απεριόριστα τεστ.' : premiumDemoEnabled() ? 'Premium: απεριόριστα τεστ.' : `Διαθέσιμες δωρεάν προσπάθειες: ${freeTestsRemaining()}. Κάθε ολοκληρωμένο τεστ μετρά μία φορά.`}</p>
                 <div class="actions">
                     <button class="secondary" onclick="home()">Αρχική</button>
                     <button id="test-category-start" onclick="start()">Έναρξη τεστ</button>
@@ -1237,7 +1265,7 @@ async function start() {
         // Ολοκλήρωση τυχόν εκκρεμών αποθηκεύσεων του προηγούμενου τεστ.
         if (!await flushProgress()) return;
         const result=await window.StoxosFirebase.beginAttempt(payload, true);
-        if (!result.allowed) {showPricing('Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');return;}
+        if (!result.allowed) {showPricing(PUBLIC_FREE_V1 ? 'Δεν ήταν δυνατή η έναρξη του τεστ. Δοκίμασε ξανά.' : 'Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');return;}
         test=newQuestions;
         answers=newAnswers;
         position=0;
@@ -1685,7 +1713,7 @@ function inductiveMenu(mode) {
     app.innerHTML = `
         <h1>Επαγωγικός Συλλογισμός · ${mode === "study" ? "Εκμάθηση" : "Τεστ"}</h1>
         <p class="muted">${available.length} ελεγμένες ερωτήσεις SVG, χωρίς εξωτερικά αρχεία εικόνων.</p>
-        ${mode === "test" ? `<p class="muted">${premiumDemoEnabled() ? 'Premium: απεριόριστα τεστ.' : `Δωρεάν τεστ που απομένουν: ${freeTestsRemaining()} (κοινό όριο με τα τεστ γνώσεων).`}</p>` : ''}
+        ${mode === "test" ? `<p class="muted">${PUBLIC_FREE_V1 ? 'Δωρεάν 1.0: απεριόριστα τεστ.' : premiumDemoEnabled() ? 'Premium: απεριόριστα τεστ.' : `Δωρεάν τεστ που απομένουν: ${freeTestsRemaining()} (κοινό όριο με τα τεστ γνώσεων).`}</p>` : ''}
         ${mode === "test" ? `
             <div class="exam-options">
                 <label for="inductive-test-size">Αριθμός ερωτήσεων</label>
@@ -1772,7 +1800,7 @@ async function startInductive() {
             currentId:inductiveCurrent.id, selected:null, answered:false, timed:selectedInductiveTimed};
         try {
             const result=await window.StoxosFirebase.beginAttempt(payload, true);
-            if (!result.allowed) {showPricing('Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');return;}
+            if (!result.allowed) {showPricing(PUBLIC_FREE_V1 ? 'Δεν ήταν δυνατή η έναρξη του τεστ. Δοκίμασε ξανά.' : 'Έχεις ολοκληρώσει και τα 5 δωρεάν τεστ.');return;}
             savedAttempt=payload;
             activeTestId=payload.id;
             progressError=false;

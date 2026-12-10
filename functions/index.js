@@ -13,6 +13,9 @@ const db = getFirestore();
 const stripeKey = defineSecret('STRIPE_SECRET_KEY');
 const webhookSecret = defineSecret('STRIPE_WEBHOOK_SECRET');
 const REGION = 'europe-west1';
+// Public release 1.0: disable new checkouts at the trusted backend, not just the UI.
+// Existing Sandbox webhooks, subscription management and account deletion keep working.
+const BILLING_CHECKOUT_ENABLED = false;
 const SITE = 'https://asep2027quiz.netlify.app';
 const PRICES = Object.freeze({
   monthly: 'price_1UbKzKCfhNL4A4NwSvDIHYSs',
@@ -60,6 +63,9 @@ async function getOrCreateCustomer(uid, email) {
 }
 
 exports.createStripeCheckout = onCall(callableOptions, async (request) => {
+  if (!BILLING_CHECKOUT_ENABLED) {
+    throw new HttpsError('failed-precondition', 'Η δωρεάν έκδοση 1.0 δεν προσφέρει αγορές.');
+  }
   if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Απαιτείται σύνδεση Google.');
   const plan = request.data?.plan;
   if (!Object.hasOwn(PRICES, plan)) throw new HttpsError('invalid-argument', 'Μη έγκυρο πακέτο.');

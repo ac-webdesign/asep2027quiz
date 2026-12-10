@@ -62,7 +62,7 @@ service cloud.firestore {
         && d.correct >= 0 && d.correct <= d.total && d.at == request.time
         && (!('timed' in d) || d.timed is bool)
         && (!('elapsedSeconds' in d) || (d.elapsedSeconds is int && d.elapsedSeconds >= 0
-          && d.elapsedSeconds <= (d.type == 'knowledge' ? d.total * 60 : (d.total == 7 ? 600 : (d.total == 18 ? 1500 : 2100)))))
+          && d.elapsedSeconds <= (d.type == 'knowledge' ? d.total * 60 : (d.total == 7 ? 600 : (d.total == 18 ? 1440 : 2100)))))
         // Παλιοί clients: επιτρέπουμε το αρχικό αποτέλεσμα χωρίς ανάλυση.
         && ((!('categoryCorrect' in d) && !('categoryTotal' in d))
           || ('categoryCorrect' in d && 'categoryTotal' in d

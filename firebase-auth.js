@@ -1,6 +1,7 @@
 // Firebase JS SDK 13.2.0 — Web, no build step. Συνδέεται με τον υπάρχοντα script.js.
 // Τα στοιχεία firebaseConfig είναι δημόσιο configuration, ΟΧΙ server key.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.2.0/firebase-app-check.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup,
   onAuthStateChanged, signOut, reauthenticateWithPopup
@@ -22,6 +23,28 @@ const firebaseConfig = {
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
+
+// Firebase App Check — reCAPTCHA Enterprise / Google Cloud Fraud Defense.
+// Το site key είναι δημόσιο αναγνωριστικό, όχι μυστικό κλειδί.
+// Βάλε εδώ ΑΚΡΙΒΩΣ το Key ID που καταχώρισες στο Firebase App Check.
+const APP_CHECK_SITE_KEY = '6LeOHUQuAAAAAPyTkwPB_9eXSCUrK8JjeHPgdgk7';
+
+// Η παραγωγική βεβαίωση reCAPTCHA δεν λειτουργεί σε localhost.
+// Μην ενεργοποιήσεις Enforce μέχρι να δοκιμαστεί η δημόσια έκδοση
+// και να ρυθμιστεί ξεχωριστά debug provider για τοπικές δοκιμές.
+const appCheckLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+if (appCheckLocal) {
+  console.info('STOXOS App Check: παράλειψη στο localhost (development).');
+} else if (APP_CHECK_SITE_KEY === '6LeOHUQuAAAAAPyTkwPB_9eXSCUrK8JjeHPgdgk7') {
+  console.warn('STOXOS App Check: συμπλήρωσε το Key ID στο firebase-auth.js πριν από δημοσίευση.');
+} else {
+  initializeAppCheck(firebaseApp, {
+    provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+    isTokenAutoRefreshEnabled: true
+  });
+  console.info('STOXOS App Check: η αρχικοποίηση ενεργοποιήθηκε.');
+}
+
 const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 const functions = getFunctions(firebaseApp, 'europe-west1');
@@ -186,7 +209,7 @@ window.StoxosFirebase = {
     }
     const timed = timing?.timed === true;
     const elapsedSeconds = timed ? timing?.elapsedSeconds : 0;
-    const maxSeconds = type === 'inductive' ? ({7:10,18:25,25:35}[total] * 60) : total*60;
+    const maxSeconds = type === 'inductive' ? ({7:10,18:24,25:35}[total] * 60) : total*60;
     if (!Number.isInteger(elapsedSeconds) || elapsedSeconds < 0 || elapsedSeconds > maxSeconds) {
       throw Error('Μη έγκυρη διάρκεια τεστ.');
     }

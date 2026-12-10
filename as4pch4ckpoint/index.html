@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Προετοιμασία ΑΣΕΠ 2027 | ΣΤΟΧΟΣ</title>
+        <meta name="description" content="Τεστ γνώσεων, επαγωγικός συλλογισμός και εκμάθηση για την προετοιμασία ΑΣΕΠ 2027. Ανεξάρτητη πλατφόρμα εξάσκησης.">
+        <link rel="canonical" href="https://asep2027quiz.netlify.app/">
+    
+        <!-- Προεπισκόπηση συνδέσμου σε WhatsApp, Messenger, Facebook κ.ά. -->
+        <meta property="og:type" content="website">
+        <meta property="og:locale" content="el_GR">
+        <meta property="og:site_name" content="ΣΤΟΧΟΣ">
+        <meta property="og:title" content="Προετοιμασία ΑΣΕΠ 2027">
+        <meta property="og:description" content="Τεστ γνώσεων, επαγωγικός συλλογισμός και εκμάθηση σε μία ανεξάρτητη πλατφόρμα εξάσκησης.">
+        <meta property="og:url" content="https://asep2027quiz.netlify.app/">
+        <meta property="og:image" content="https://asep2027quiz.netlify.app/og-preview.jpg">
+        <meta property="og:image:secure_url" content="https://asep2027quiz.netlify.app/og-preview.jpg">
+        <meta property="og:image:type" content="image/jpeg">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="ΣΤΟΧΟΣ — Προετοιμασία ΑΣΕΠ 2027, τεστ γνώσεων και επαγωγικού συλλογισμού">
+    
+        <!-- Κάρτα προεπισκόπησης στο X / Twitter -->
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="Προετοιμασία ΑΣΕΠ 2027">
+        <meta name="twitter:description" content="Τεστ γνώσεων, επαγωγικός συλλογισμός και εκμάθηση.">
+        <meta name="twitter:image" content="https://asep2027quiz.netlify.app/og-preview.jpg">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <meta name="theme-color" content="#102d48">
+</head>
+<body>
+    <header class="site-brand" aria-label="ΣΤΟΧΟΣ — Προετοιμασία ΑΣΕΠ">
+      <img src="brand-icon.png" alt="" width="46" height="46">
+      <strong>ΣΤΟΧΟΣ</strong>
+    </header>
+    <main>
+        <div class="panel" id="app"></div>
+    </main>
+    <footer class="site-legal-footer" aria-label="Πληροφορίες και υποστήριξη">
+      <a href="privacy.html">Απόρρητο</a><a href="terms.html">Όροι χρήσης</a>
+      <a href="support.html">Βοήθεια</a><a href="delete-account.html">Διαγραφή λογαριασμού</a>
+    </footer>
+
+    <nav class="mobile-nav" aria-label="Κύρια πλοήγηση κινητού">
+      <button type="button" onclick="home()" aria-label="Αρχική"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg><span>Αρχική</span></button>
+      <button type="button" onclick="showActivityMenu('test')" aria-label="Τεστ"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Τεστ</span></button>
+      <button type="button" onclick="showActivityMenu('study')" aria-label="Εκμάθηση"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-2v16c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2Z"/><path d="M12 6v16"/></svg><span>Εκμάθηση</span></button>
+      <button type="button" onclick="showAccount()" aria-label="Λογαριασμός"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>Λογαριασμός</span></button>
+      <button type="button" onclick="showSettings()" aria-label="Ρυθμίσεις"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="17" r="2" fill="white"/></svg><span>Ρυθμίσεις</span></button>
+    </nav>
+
+    <script src="questions.js"></script>
+    <script src="inductive-questions.js"></script>
+    <script src="script.js"></script>
+    <script type="module" src="firebase-auth.js"></script>
+    <script>
+      (function () {
+        const nav = document.querySelector('.mobile-nav');
+        if (!nav) return;
+        nav.addEventListener('click', (event) => {
+          const button = event.target.closest('button');
+          if (!button) return;
+          nav.querySelectorAll('button').forEach(item => item.classList.remove('is-active'));
+          button.classList.add('is-active');
+        });
+      })();
+    </script>
+</body>
+</html>

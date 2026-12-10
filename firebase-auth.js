@@ -35,7 +35,7 @@ const APP_CHECK_SITE_KEY = '6LeOHUQuAAAAAPyTkwPB_9eXSCUrK8JjeHPgdgk7';
 const appCheckLocal = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 if (appCheckLocal) {
   console.info('STOXOS App Check: παράλειψη στο localhost (development).');
-} else if (APP_CHECK_SITE_KEY === '6LeOHUQuAAAAAPyTkwPB_9eXSCUrK8JjeHPgdgk7') {
+} else if (APP_CHECK_SITE_KEY === 'PASTE_RECAPTCHA_ENTERPRISE_SITE_KEY_HERE') {
   console.warn('STOXOS App Check: συμπλήρωσε το Key ID στο firebase-auth.js πριν από δημοσίευση.');
 } else {
   initializeAppCheck(firebaseApp, {
